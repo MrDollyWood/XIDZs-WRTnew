@@ -195,6 +195,18 @@ run_patch() {
     if [ -f "repositories.conf" ]; then
         log "INFO" "Disabling repo signature check"
         sed -i '\|option check_signature| s|^|#|' repositories.conf 2>/dev/null || true
+        # NOTE 2026-12-08: downloads.openwrt.org intermittently 503s on the
+        # feed indexes (verified 2026-12-08: opkg update failed on every
+        # feed, leaving empty lists, so the libc install died on its libgcc
+        # dep — libgcc is provided only by libgcc1 in the core feed).
+        # Point the IB's own feeds at the Halifax mirror, which serves the
+        # byte-identical indexes reliably (verified by local reproduction:
+        # stock feeds failed, Halifax feeds installed libc+libgcc1 cleanly).
+        # OpenWrt only; ImmortalWrt keeps its own feeds.
+        if [[ "${BASE}" == "openwrt" ]]; then
+            sed -i 's|https://downloads.openwrt.org|https://ftp.halifax.rwth-aachen.de/openwrt|g' repositories.conf
+            log "INFO" "Package feeds pointed at Halifax mirror"
+        fi
     else
         log "INFO" "repositories.conf missing; skipped signature bypass"
     fi
