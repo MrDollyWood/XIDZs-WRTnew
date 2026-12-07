@@ -9,21 +9,10 @@ permissions:
   actions: write
 
 jobs:
-  handle-failure:
-    runs-on: ubuntu-latest
-    if: ${{ github.event.workflow_run.conclusion == 'failure' }}
-    steps:
-      - name: Rerun failed jobs
-        if: ${{ github.event.workflow_run.run_attempt < 4 }}
-        uses: actions/github-script@v7
-        with:
-          script: |
-            await github.rest.actions.reRunWorkflowFailedJobs({
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              run_id: context.payload.workflow_run.id
-            });
-
+  # NOTE: auto-rerun of failed builds was removed 2026-12-07.
+  # It re-ran the whole job from scratch (fresh runner, no cache) every time
+  # the ImageBuilder download hit a transient 503, so a flaky server looked
+  # like an endless loop. Re-run failed builds manually instead.
   cleanup-history:
     runs-on: ubuntu-latest
     if: ${{ github.event.workflow_run.conclusion == 'success' }}
