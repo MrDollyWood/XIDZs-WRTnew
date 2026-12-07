@@ -554,13 +554,37 @@ jobs:
           archive_ext=$([ "${CURVER}" -ge "24" ] && echo "tar.zst" || echo "tar.xz")
           FILENAME="${BASE}-imagebuilder-${BRANCH}-${TARGET_NAME}.Linux-x86_64.${archive_ext}"
           PRIMARY_URL="${DOWNLOAD_BASE}/releases/${BRANCH}/targets/${TARGET_SYSTEM}/${FILENAME}"
-          FALLBACK_URL=$([ "${BASE}" == "immortalwrt" ] && echo "https://immortalwrt.kyarucloud.moe/releases/${BRANCH}/targets/${TARGET_SYSTEM}/${FILENAME}" || echo "")
-
-          if wget --timeout=60 --tries=3 --progress=dot:giga "$PRIMARY_URL"; then
-            download_success=true
-          elif [ -n "$FALLBACK_URL" ] && wget --timeout=60 --tries=3 --progress=dot:giga "$FALLBACK_URL"; then
-            download_success=true
+          # Mirrors for OpenWrt (verified 2026-12-07: all serve the same file).
+          # ImmortalWrt keeps its own fallback; OpenWrt mirrors must not be used for it.
+          if [ "${BASE}" == "immortalwrt" ]; then
+            MIRROR_URLS="https://immortalwrt.kyarucloud.moe/releases/${BRANCH}/targets/${TARGET_SYSTEM}/${FILENAME}"
           else
+            MIRROR_URLS="https://ftp.halifax.rwth-aachen.de/openwrt/releases/${BRANCH}/targets/${TARGET_SYSTEM}/${FILENAME} https://mirrors.aliyun.com/openwrt/releases/${BRANCH}/targets/${TARGET_SYSTEM}/${FILENAME} https://mirrors.tuna.tsinghua.edu.cn/openwrt/releases/${BRANCH}/targets/${TARGET_SYSTEM}/${FILENAME}"
+          fi
+
+          # downloads.openwrt.org intermittently returns 503, so retry every
+          # URL several times with a pause instead of failing on the first miss.
+          # -c resumes a partial file, so a retry continues where it stopped
+          # and works across mirrors too (same filename, all support Range).
+          download_success=false
+          for attempt in 1 2 3 4 5; do
+            for URL in "$PRIMARY_URL" $MIRROR_URLS; do
+              echo "Attempt $attempt: $URL"
+              if wget --timeout=60 --tries=1 -c --progress=dot:giga "$URL"; then
+                if [ -s "$FILENAME" ]; then
+                  download_success=true
+                  break 2
+                fi
+                echo "Downloaded file is empty, retrying..."
+              fi
+              sleep 10
+            done
+            echo "Attempt $attempt failed, waiting 30s before the next round..."
+            sleep 30
+          done
+
+          if [ "$download_success" != "true" ]; then
+            echo "ERROR: failed to download $FILENAME after 5 rounds"
             exit 1
           fi
 
