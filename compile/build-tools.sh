@@ -231,9 +231,14 @@ run_packages() {
     [[ "${VEROP}" == "23.05" ]] && kiddin9_ver="24.10"
     local kiddin9_url="https://dl.openwrt.ai/releases/${kiddin9_ver}/packages/${ARCH_3}/kiddin9"
     
+    # NOTE 2026-12-07: package feeds point at the Halifax mirror, not
+    # downloads.openwrt.org. The official host intermittently 503s and
+    # serves a ~32 MB directory listing that the scraper cannot fetch
+    # inside its 30 s limit on a slow runner; Halifax serves the same
+    # files with a ~1 MB listing in ~3 s (verified 2026-12-07).
     declare -A REPOS=(
-        ["OPENWRT"]="https://downloads.openwrt.org/releases/packages-${VEROP:-24.10}/${ARCH_3}"
-        ["OPENWRT24"]="https://downloads.openwrt.org/releases/packages-24.10/${ARCH_3}"
+        ["OPENWRT"]="https://ftp.halifax.rwth-aachen.de/openwrt/releases/packages-${VEROP:-24.10}/${ARCH_3}"
+        ["OPENWRT24"]="https://ftp.halifax.rwth-aachen.de/openwrt/releases/packages-24.10/${ARCH_3}"
         ["IMMORTALWRT"]="https://downloads.immortalwrt.org/releases/packages-${VEROP:-24.10}/${ARCH_3}"
         ["KYARUCLOUD_IMMORTALWRT"]="https://immortalwrt.kyarucloud.moe/releases/packages-${VEROP:-24.10}/${ARCH_3}"
         ["KIDDIN9"]="${kiddin9_url}"
