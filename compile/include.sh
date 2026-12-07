@@ -258,7 +258,7 @@ download_packages() {
 
         # 5. Direct Web Scraper
         else
-            local page_content=$(curl -sL --max-time 30 --retry 4 --retry-delay 2 "$base_url" || echo "")
+            local page_content=$(curl -fsSL --max-time 30 --retry 5 --retry-delay 10 "$base_url" || echo "")
             local file_urls=$(echo "$page_content" | grep -oE 'href="[^"]+\.'${pkg_ext}'"' | sed 's/href="//;s/"//' || true)
             download_url=$(filter_urls "$file_urls" "$pkg_ext")
             
