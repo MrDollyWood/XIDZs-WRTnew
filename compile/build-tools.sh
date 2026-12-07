@@ -242,18 +242,11 @@ run_packages() {
         ["OPENWRTRU"]="https://openwrt.132lan.ru/packages/${VEROP:-24.10}/packages/${ARCH_3}/modemfeed"
     )
 
-    local WATCHDOG_REPO="${REPOS[KIDDIN9]}"
-    
-    if [[ "${VEROP:-}" == "25.12" ]]; then
-        WATCHDOG_REPO="https://api.github.com/repos/4IceG/luci-app-lite-watchdog/releases/latest"
-    fi
-
     # Core packages [Multi-OS]
     declare -a packages_core=(
         "luci-app-diskman|${REPOS[IMMORTALWRT]}/luci"
         "luci-app-ramfree|${REPOS[IMMORTALWRT]}/luci"
         "luci-app-ttyd|${REPOS[OPENWRT]}/luci"
-        "luci-app-lite-watchdog|${WATCHDOG_REPO}"
         "tailscale|${REPOS[OPENWRT]}/packages"
         "luci-theme-footstrap|https://api.github.com/repos/VizzleTF/luci-theme-footstrap/releases/latest"
         "luci-theme-luxe|https://api.github.com/repos/de-quenx/luci-theme-luxe/releases/latest"
@@ -281,11 +274,12 @@ run_packages() {
     fi
 
     # OS 25.12 packages
+    # NOTE 2026-12-07: luci-app-eqosplus intentionally dropped (all versions)
+    # — it conflicts with SQM cake, which is already in use.
     if [[ "${VEROP:-}" == "25.12" ]]; then
         packages_core+=(
             "xmm-modem|${REPOS[OPENWRTRU]}"
             "luci-proto-xmm|${REPOS[OPENWRTRU]}"
-            "luci-app-eqosplus|https://api.github.com/repos/sirpdboy/luci-app-eqosplus/releases/latest"
         )
     fi
 
@@ -299,19 +293,22 @@ run_packages() {
     fi
 
     # Internet-detector packages
+    # NOTE 2026-12-07: dl.openwrt.ai removed its old release trees (only
+    # 25.12 remains), so the kiddin9 feed is dead for 23.05/24.10. The
+    # prebuilt 1.7.5-r1 .ipk files now come from gSpotx2f/packages-openwrt
+    # (24.10 dir) instead. modem-restart mod intentionally dropped.
     if [[ "${VEROP:-}" == "23.05" || "${VEROP:-}" == "24.10" ]]; then
         if [[ $skip_internetd -eq 0 ]]; then
+            local INTERNETD_REPO="https://api.github.com/repos/gSpotx2f/packages-openwrt/contents/24.10"
             packages_core+=(
-                "luci-app-internet-detector|${REPOS[KIDDIN9]}"
-                "internet-detector|${REPOS[KIDDIN9]}"
-                "internet-detector-mod-modem-restart|${REPOS[KIDDIN9]}"
+                "luci-app-internet-detector|${INTERNETD_REPO}"
+                "internet-detector|${INTERNETD_REPO}"
             )
         fi
     fi
 
     # OS 23.05/24.10 packages
     declare -a packages_custom=(
-        "luci-app-eqosplus|${REPOS[KIDDIN9]}"
         "modemmanager-rpcd|${REPOS[OPENWRT24]}/packages"
         "modemmanager|${REPOS[OPENWRT24]}/packages"
         "libqmi|${REPOS[OPENWRT24]}/packages"
@@ -349,7 +346,6 @@ run_packages() {
             declare -a inet_deps=(
                 "luci-app-internet-detector|https://fantastic-packages.github.io/releases/25.12/packages/${ARCH_3}/luci"
                 "internet-detector|https://fantastic-packages.github.io/releases/25.12/packages/${ARCH_3}/packages"
-                "internet-detector-mod-modem-restart|https://fantastic-packages.github.io/releases/25.12/packages/${ARCH_3}/packages"
             )
             download_packages inet_deps
             packages_core+=("${inet_deps[@]}")
@@ -645,7 +641,7 @@ run_makeimage() {
     local STORAGE="kmod-usb-storage luci-app-diskman kmod-usb-storage-uas ntfs-3g"
     
     # Modem tools & info
-    local MODEM="sms-tool luci-app-5gmodem luci-app-lite-watchdog" # modemband luci-app-modemband luci-app-sms-tool-js luci-app-3ginfo-lite modemdata luci-app-modemdata
+    local MODEM="sms-tool luci-app-5gmodem" # modemband luci-app-modemband luci-app-sms-tool-js luci-app-3ginfo-lite modemdata luci-app-modemdata
     
     # QModem tools
     local QMODEM="ubus-at-daemon sms-tool_q ndisc6 quectel-CM-5G-M qmodem tom_modem sms-forwarder-next luci-app-qmodem-next"
@@ -661,10 +657,10 @@ run_makeimage() {
     local THEME="luci-theme-luxe luci-theme-argon luci-theme-footstrap"
     
     # Misc utilities
-    local OTHER="luci-app-ramfree ttyd luci-app-ttyd luci-app-ttl luci-app-ipinfo luci-app-eqosplus tailscale luci-app-tailscale ookla-speedtest luci-app-poweroffdevice"
+    local OTHER="luci-app-ramfree ttyd luci-app-ttyd luci-app-ttl luci-app-ipinfo tailscale luci-app-tailscale ookla-speedtest luci-app-poweroffdevice"
     
     # Internet connection detector
-    local INTERNETD="internet-detector internet-detector-mod-modem-restart luci-app-internet-detector"
+    local INTERNETD="internet-detector luci-app-internet-detector"
     if [[ "${VEROP:-}" == "25.12" ]]; then
         if [[ "$target_profile" == "rpi-5" || "$target_profile" == "rpi-2" || "$target_profile" == "rpi" || ( "$target_profile" == "generic" && "${ARCH_2:-}" == "i386" ) ]]; then
             log "INFO" "Internet-detector excluded for ${target_profile} [OS ${VEROP}]"
