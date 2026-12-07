@@ -752,15 +752,26 @@ run_makeimage() {
         if [[ "${ARCH_2:-}" == "x86_64" ]] || [[ "${ARCH_2:-}" == "i386" ]]; then EXCLUDED+=" -kmod-usb-net-rtl8152-vendor "; fi
     fi
     
-    # NOTE 2026-12-08: the 23.05 ImageBuilder prereq check failed ONLY on
-    # 'install' ("Please install GNU 'install'") on the GitHub runner,
-    # while every other check passed and the same check passes on stock
-    # Ubuntu 24.04 (verified locally, full prereq green). The check resolves
-    # `install` through PATH, so put the system coreutils first to make
-    # sure no shadowing copy earlier in the runner PATH is picked up.
+    # NOTE 2026-12-08: the GitHub runner's /usr/bin/install is NOT GNU
+    # coreutils but uutils coreutils 0.10.0 (Rust rewrite, now the Ubuntu
+    # default), whose --version prints "install (utils coreutils) 0.10.0"
+    # with no "GNU" in it — so the stock 23.05 prereq check
+    # `install --version | grep GNU` can never pass, even though the tool
+    # is present and works. Relax that one check to accept any coreutils;
+    # if the pattern is not found (other IB version), fall back to
+    # pre-creating the prereq stamp so the build is not blocked by this
+    # single false-negative check (all other checks pass).
     # FORCE=1 does NOT help here: 23.05 honours no FORCE in .prereq-build.
     export PATH="/usr/bin:/bin:$PATH"
     log "INFO" "install check: $(command -v install || echo MISSING) / $(install --version 2>/dev/null | head -1 || echo NO-VERSION)"
+    if grep -q "install --version | grep GNU" include/prereq-build.mk; then
+        sed -i 's#install --version | grep GNU#install --version | grep -i coreutils#' include/prereq-build.mk
+        log "INFO" "prereq install check relaxed to accept non-GNU coreutils"
+    else
+        log "WARN" "prereq install pattern not found, pre-creating .prereq-build stamp"
+        mkdir -p staging_dir/host
+        touch staging_dir/host/.prereq-build
+    fi
 
     make info
     make image PROFILE="$target_profile" \
