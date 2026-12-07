@@ -752,6 +752,16 @@ run_makeimage() {
         if [[ "${ARCH_2:-}" == "x86_64" ]] || [[ "${ARCH_2:-}" == "i386" ]]; then EXCLUDED+=" -kmod-usb-net-rtl8152-vendor "; fi
     fi
     
+    # NOTE 2026-12-08: the 23.05 ImageBuilder prereq check failed ONLY on
+    # 'install' ("Please install GNU 'install'") on the GitHub runner,
+    # while every other check passed and the same check passes on stock
+    # Ubuntu 24.04 (verified locally, full prereq green). The check resolves
+    # `install` through PATH, so put the system coreutils first to make
+    # sure no shadowing copy earlier in the runner PATH is picked up.
+    # FORCE=1 does NOT help here: 23.05 honours no FORCE in .prereq-build.
+    export PATH="/usr/bin:/bin:$PATH"
+    log "INFO" "install check: $(command -v install || echo MISSING) / $(install --version 2>/dev/null | head -1 || echo NO-VERSION)"
+
     make info
     make image PROFILE="$target_profile" \
                PACKAGES="$PACKAGES $EXCLUDED" \
